@@ -47,9 +47,13 @@ const MessageIcon = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [copiedCodeIndex, setCopiedCodeIndex] = useState(null);
   const [copiedMessageIndex, setCopiedMessageIndex] = useState(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const dialogRef = useRef(null);
+  const dragStateRef = useRef({ startX: 0, startY: 0, originX: 0, originY: 0 });
   const hasHydratedChat = useRef(false);
 
   useEffect(() => {
@@ -116,6 +120,54 @@ const MessageIcon = () => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 640) {
+        setDragOffset({ x: 0, y: 0 });
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const handleDragStart = (e) => {
+    if (window.innerWidth < 640) return;
+    if (e.button !== 0 || e.target.closest("button")) return;
+
+    e.preventDefault();
+    setIsDragging(true);
+    dragStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: dragOffset.x,
+      originY: dragOffset.y,
+    };
+
+    const handleMouseMove = (moveEvent) => {
+      const dx = moveEvent.clientX - dragStateRef.current.startX;
+      const dy = moveEvent.clientY - dragStateRef.current.startY;
+
+      // Keep dialog within reasonable viewport bounds
+      const maxLeft = -(window.innerWidth - 440);
+      const maxRight = 24;
+      const maxUp = -(window.innerHeight - 540);
+      const maxDown = 72;
+
+      const nextX = Math.min(maxRight, Math.max(maxLeft, dragStateRef.current.originX + dx));
+      const nextY = Math.min(maxDown, Math.max(maxUp, dragStateRef.current.originY + dy));
+      setDragOffset({ x: nextX, y: nextY });
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+  };
 
   const handleSendMessage = async (textToSend) => {
     const query = (textToSend || inputText).trim();
@@ -386,31 +438,40 @@ const MessageIcon = () => {
 
   return (
     <>
-      {/* Floating Chat Trigger Button - Matching Original Design */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="Open AI Assistant"
-        className="chat-button tw-fixed tw-bottom-14 tw-right-6 tw-bg-gradient-to-r tw-from-[#43D9AD] tw-to-[#4D5BCE] tw-rounded-full tw-w-12 tw-h-12 tw-flex tw-items-center tw-justify-center tw-shadow-lg tw-z-50 hover:tw-scale-110 tw-transition-all tw-duration-300"
-      >
-        <i
-          className={`${
-            isOpen ? "ri-close-line" : "ri-message-3-line"
-          } tw-text-white tw-text-2xl tw-bg-transparent`}
-        ></i>
-        {!isOpen && <span className="pulse-animation"></span>}
-      </button>
+      {/* Floating Chat Trigger Button - Hidden when modal is open */}
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open AI Assistant"
+          className="chat-button tw-fixed tw-bottom-14 tw-right-6 tw-bg-gradient-to-r tw-from-[#43D9AD] tw-to-[#4D5BCE] tw-rounded-full tw-w-12 tw-h-12 tw-flex tw-items-center tw-justify-center tw-shadow-lg tw-z-50 hover:tw-scale-110 tw-transition-all tw-duration-300"
+        >
+          <i className="ri-message-3-line tw-text-white tw-text-2xl tw-bg-transparent"></i>
+          <span className="pulse-animation"></span>
+        </button>
+      )}
 
-      {/* Floating Chat Window */}
+      {/* Floating Chat Window (Full screen after header on mobile, floating card on desktop) */}
       {isOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-label="AI Assistant Chat"
-          className="tw-fixed tw-bottom-28 tw-right-4 sm:tw-right-6 tw-z-50 tw-w-[calc(100vw-32px)] sm:tw-w-[410px]"
+          style={
+            dragOffset.x !== 0 || dragOffset.y !== 0
+              ? { transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)` }
+              : undefined
+          }
+          className="tw-fixed tw-top-[42px] tw-bottom-0 tw-left-0 tw-right-0 sm:tw-top-auto sm:tw-left-auto sm:tw-bottom-20 sm:tw-right-6 tw-z-50 tw-w-full sm:tw-w-[410px]"
         >
           <div className="ai-chat-container">
-            {/* Header: Exact Portfolio Style */}
-            <div className="tw-bg-[#011627] tw-px-4 tw-py-3 tw-border-b tw-border-[#1E2D3D] tw-flex tw-items-center tw-justify-between">
+            {/* Header: Exact Portfolio Style (draggable on desktop) */}
+            <div
+              onMouseDown={handleDragStart}
+              className={`tw-bg-[#011627] tw-px-4 tw-py-3 tw-border-b tw-border-[#1E2D3D] tw-flex tw-items-center tw-justify-between sm:tw-select-none ${
+                isDragging ? "sm:tw-cursor-grabbing" : "sm:tw-cursor-grab"
+              }`}
+            >
               <div className="tw-flex tw-items-center tw-gap-2.5 tw-bg-transparent">
                 <i className="ri-robot-2-line tw-text-[#43D9AD] tw-text-lg tw-bg-transparent"></i>
                 <div className="tw-bg-transparent">
