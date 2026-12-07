@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "deploy": "next build && firebase deploy --only hosting",
+    "deploy": "next build && firebase deploy",
+    "deploy:hosting": "next build && firebase deploy --only hosting",
+    "deploy:rules": "firebase deploy --only firestore:rules",
     "start": "next start",
     "lint": "eslint ."
   },

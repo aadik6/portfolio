@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Card from "../component/card";
 import { Projects as initialProjects } from "../data/projectData";
-import { fetchProjects, getDefaultTechIcon } from "../lib/projectService";
+import { fetchProjects, getDefaultTechIcon, normalizeTechList } from "../lib/projectService";
 import "./project.css";
 import MobileFooter from "../component/mobileFooter";
 
@@ -44,17 +44,28 @@ function Project() {
     html: "ri-html5-fill",
     css: "ri-css3-fill",
     php: "ri-php-fill",
+    node: "ri-nodejs-fill",
     nodejs: "ri-nodejs-fill",
-    nextjs: "ri-reactjs-fill",
+    express: "ri-terminal-box-fill",
+    expressjs: "ri-terminal-box-fill",
+    next: "ri-nextjs-fill",
+    nextjs: "ri-nextjs-fill",
     typescript: "ri-code-s-slash-fill",
+    javascript: "ri-javascript-fill",
+    nest: "ri-server-fill",
     nestjs: "ri-server-fill",
-    mongodb: "ri-database-2-fill",
+    mongo: "ri-leaf-fill",
+    mongodb: "ri-leaf-fill",
+    postgres: "ri-database-fill",
     postgresql: "ri-database-fill",
+    firebase: "ri-firebase-fill",
   };
 
   // Dynamically extract technologies present in current projects
   const availableTechs = Array.from(
-    new Set(projectsList.map((p) => (p.tech || "").toLowerCase()).filter(Boolean))
+    new Set(
+      projectsList.flatMap((p) => normalizeTechList(p.techs ?? p.tech))
+    )
   );
 
   // If none found, fallback to defaults
@@ -64,9 +75,9 @@ function Project() {
     .sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99))
     .filter((project) => {
       const matchesType = currentFile === "all" || project.type === currentFile;
-      const projectTech = (project.tech || "").toLowerCase();
+      const projectTechs = normalizeTechList(project.techs ?? project.tech);
       const matchesTech =
-        selectedTech.length === 0 || selectedTech.includes(projectTech);
+        selectedTech.length === 0 || projectTechs.some((t) => selectedTech.includes(t));
       return matchesType && matchesTech;
     });
 
@@ -158,28 +169,34 @@ function Project() {
           <li className="tw-ml-8 separator2"></li>
         </div>
         <div className="projects tw-pt-8">
-          <div className="tw-flex tw-flex-wrap">
+          <div className="tw-flex tw-flex-wrap tw-items-start">
             {filteredProjects.length === 0 ? (
               <div className="tw-p-8 tw-text-[#607B96] tw-font-mono">
                 // No projects found matching selected filters.
               </div>
             ) : (
-              filteredProjects.map((project) => (
-                <Card
-                  key={project.id || project.title}
-                  img={project.img}
-                  icon={project.icon || getDefaultTechIcon(project.tech)}
-                  para={project.description}
-                  gitlink={project.gitLink}
-                  hostedLink={project.hostedLink}
-                />
-              ))
+              filteredProjects.map((project) => {
+                const projectTechs = normalizeTechList(project.techs ?? project.tech);
+                return (
+                  <Card
+                    key={project.id || project.title}
+                    title={project.title}
+                    img={project.img}
+                    icon={project.icon || getDefaultTechIcon(projectTechs[0])}
+                    tech={project.tech}
+                    techs={projectTechs}
+                    para={project.description}
+                    gitlink={project.gitLink}
+                    hostedLink={project.hostedLink}
+                  />
+                );
+              })
             )}
           </div>
         </div>
       </div>
       <div className="mobile">
-        <div className="top-pro tw-sticky tw-top-0">
+        <div className="top-pro tw-sticky tw-top-0 tw-z-[+2]">
           <p className="tw-mt-3 tw-ml-5 tw-text-white">_projects</p>
           <div className="project-tech tw-mt-3">
             <span
@@ -280,22 +297,28 @@ function Project() {
           </div>
         </div>
         <div className="mobile-projects tw-p-5">
-          <div className="tw-flex tw-flex-wrap">
+          <div className="tw-flex tw-flex-wrap tw-items-start">
             {filteredProjects.length === 0 ? (
               <div className="tw-p-4 tw-text-[#607B96] tw-font-mono">
                 // No projects found matching selected filters.
               </div>
             ) : (
-              filteredProjects.map((project) => (
-                <Card
-                  key={project.id || project.title}
-                  img={project.img}
-                  icon={project.icon || getDefaultTechIcon(project.tech)}
-                  para={project.description}
-                  gitlink={project.gitLink}
-                  hostedLink={project.hostedLink}
-                />
-              ))
+              filteredProjects.map((project) => {
+                const projectTechs = normalizeTechList(project.techs ?? project.tech);
+                return (
+                  <Card
+                    key={project.id || project.title}
+                    title={project.title}
+                    img={project.img}
+                    icon={project.icon || getDefaultTechIcon(projectTechs[0])}
+                    tech={project.tech}
+                    techs={projectTechs}
+                    para={project.description}
+                    gitlink={project.gitLink}
+                    hostedLink={project.hostedLink}
+                  />
+                );
+              })
             )}
           </div>
         </div>

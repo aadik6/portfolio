@@ -16,6 +16,32 @@ import { Projects as initialProjects } from '../data/projectData';
 const COLLECTION_NAME = 'projects';
 
 /**
+ * Normalize a tech value (array or comma-separated string) into a deduplicated lowercase array.
+ */
+export function normalizeTechList(techValue) {
+  if (Array.isArray(techValue)) {
+    return Array.from(
+      new Set(
+        techValue
+          .map((t) => String(t || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+  }
+  if (typeof techValue === 'string') {
+    return Array.from(
+      new Set(
+        techValue
+          .split(',')
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+  }
+  return [];
+}
+
+/**
  * Ensure initial local projects exist in Firestore so that order shifts and queries
  * apply uniformly to all projects.
  */
@@ -136,14 +162,17 @@ export async function fetchProjects() {
         if (!seededSnap.empty) {
           return seededSnap.docs.map((docSnap) => {
             const data = docSnap.data();
+            const techs = normalizeTechList(data.techs ?? data.tech);
+            const primaryTech = techs[0] || 'react';
             return {
               id: docSnap.id,
               order: Number(data.order) || 99,
               type: data.type || 'personal',
-              tech: data.tech || 'react',
+              tech: primaryTech,
+              techs: techs.length > 0 ? techs : [primaryTech],
               title: data.title || '',
               description: data.description || '',
-              icon: data.icon || getDefaultTechIcon(data.tech),
+              icon: data.icon || getDefaultTechIcon(primaryTech),
               img: data.img || '',
               gitLink: data.gitLink || '',
               hostedLink: data.hostedLink || '',
@@ -161,14 +190,17 @@ export async function fetchProjects() {
 
     const firestoreProjects = snapshot.docs.map((docSnap, index) => {
       const data = docSnap.data();
+      const techs = normalizeTechList(data.techs ?? data.tech);
+      const primaryTech = techs[0] || 'react';
       return {
         id: docSnap.id,
         order: data.order !== undefined ? Number(data.order) : index + 1,
         type: data.type || 'personal',
-        tech: data.tech || 'react',
+        tech: primaryTech,
+        techs: techs.length > 0 ? techs : [primaryTech],
         title: data.title || '',
         description: data.description || '',
-        icon: data.icon || getDefaultTechIcon(data.tech),
+        icon: data.icon || getDefaultTechIcon(primaryTech),
         img: data.img || '',
         gitLink: data.gitLink || '',
         hostedLink: data.hostedLink || '',
@@ -215,11 +247,17 @@ export async function addProjectToDb(project) {
     await shiftOrdersAfter(targetOrder);
   }
 
+  const techs = normalizeTechList(project.techs ?? project.tech);
+  const primaryTech = techs[0] || 'react';
+  const normalizedTechs = techs.length > 0 ? techs : [primaryTech];
+
   const projectsCol = collection(db, COLLECTION_NAME);
   const docRef = await addDoc(projectsCol, {
     ...project,
+    tech: primaryTech,
+    techs: normalizedTechs,
     order: !isNaN(targetOrder) && targetOrder > 0 ? targetOrder : 99,
-    icon: project.icon || getDefaultTechIcon(project.tech),
+    icon: project.icon || getDefaultTechIcon(primaryTech),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -245,11 +283,17 @@ export async function updateProjectInDb(id, project, originalOrder = null) {
     await shiftOrdersAfter(newOrder, id);
   }
 
+  const techs = normalizeTechList(project.techs ?? project.tech);
+  const primaryTech = techs[0] || 'react';
+  const normalizedTechs = techs.length > 0 ? techs : [primaryTech];
+
   const docRef = doc(db, COLLECTION_NAME, id);
   await updateDoc(docRef, {
     ...project,
+    tech: primaryTech,
+    techs: normalizedTechs,
     order: !isNaN(newOrder) && newOrder > 0 ? newOrder : 99,
-    icon: project.icon || getDefaultTechIcon(project.tech),
+    icon: project.icon || getDefaultTechIcon(primaryTech),
     updatedAt: serverTimestamp(),
   });
 }
@@ -316,14 +360,20 @@ export async function seedInitialProjectsToFirestore() {
  */
 export function getDefaultTechIcon(tech) {
   const t = (tech || '').toLowerCase();
-  if (t.includes('react') || t.includes('next')) return 'ri-reactjs-fill';
-  if (t.includes('node') || t.includes('express')) return 'ri-nodejs-fill';
+  if (t.includes('next')) return 'ri-nextjs-fill';
+  if (t.includes('react')) return 'ri-reactjs-fill';
   if (t.includes('nest')) return 'ri-server-fill';
+  if (t.includes('express')) return 'ri-terminal-box-fill';
+  if (t.includes('node')) return 'ri-nodejs-fill';
+  if (t.includes('mongo')) return 'ri-leaf-fill';
+  if (t.includes('postgres') || t.includes('sql')) return 'ri-database-fill';
+  if (t.includes('firebase')) return 'ri-firebase-fill';
   if (t.includes('type') || t.includes('ts')) return 'ri-code-s-slash-fill';
+  if (t.includes('javascript') || t === 'js') return 'ri-javascript-fill';
   if (t.includes('php')) return 'ri-php-fill';
   if (t.includes('html')) return 'ri-html5-fill';
   if (t.includes('css') || t.includes('tailwind')) return 'ri-css3-fill';
-  if (t.includes('python')) return 'ri-terminal-box-fill';
+  if (t.includes('python')) return 'ri-terminal-window-fill';
   if (t.includes('vue')) return 'ri-vuejs-fill';
   return 'ri-code-box-line';
 }

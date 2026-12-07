@@ -7,6 +7,7 @@ import {
   updateProjectInDb,
   deleteProjectFromDb,
   seedInitialProjectsToFirestore,
+  normalizeTechList,
 } from '../../lib/projectService';
 import { getFirebaseDb, getFirebaseAuth } from '../../lib/firebase';
 import {
@@ -20,6 +21,23 @@ import Link from 'next/link';
 // Strictly allowed administrator email
 const ADMIN_EMAIL = 'aadarshkumarman@gmail.com';
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const TECH_PRESETS = [
+  'react',
+  'nextjs',
+  'nodejs',
+  'express',
+  'nestjs',
+  'typescript',
+  'javascript',
+  'tailwind',
+  'mongodb',
+  'postgresql',
+  'firebase',
+  'php',
+  'python',
+  'html',
+  'css',
+];
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -42,11 +60,13 @@ export default function AdminPage() {
     description: '',
     type: 'personal',
     tech: 'react',
+    techs: ['react'],
     img: '',
     gitLink: '',
     hostedLink: '',
     order: 1,
   });
+  const [customTechInput, setCustomTechInput] = useState('');
 
   const fileInputRef = useRef(null);
   const inactivityTimerRef = useRef(null);
@@ -192,6 +212,38 @@ export default function AdminPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const toggleTech = (techName) => {
+    const normalized = String(techName || '').trim().toLowerCase();
+    if (!normalized) return;
+    setFormData((prev) => {
+      const current = Array.isArray(prev.techs) ? prev.techs : [];
+      const exists = current.includes(normalized);
+      const nextTechs = exists
+        ? current.filter((t) => t !== normalized)
+        : [...current, normalized];
+      return {
+        ...prev,
+        techs: nextTechs,
+        tech: nextTechs[0] || '',
+      };
+    });
+  };
+
+  const handleAddCustomTech = () => {
+    const parsed = normalizeTechList(customTechInput);
+    if (parsed.length === 0) return;
+    setFormData((prev) => {
+      const current = Array.isArray(prev.techs) ? prev.techs : [];
+      const nextTechs = Array.from(new Set([...current, ...parsed]));
+      return {
+        ...prev,
+        techs: nextTechs,
+        tech: nextTechs[0] || '',
+      };
+    });
+    setCustomTechInput('');
+  };
+
   // Handle Image File Upload directly to filesystem (/uploads)
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -291,11 +343,14 @@ export default function AdminPage() {
     setIsEditing(true);
     setEditingId(project.id);
     setOriginalOrder(project.order || 1);
+    const parsedTechs = normalizeTechList(project.techs ?? project.tech);
+    const normalizedTechs = parsedTechs.length > 0 ? parsedTechs : ['react'];
     setFormData({
       title: project.title || '',
       description: project.description || '',
       type: project.type || 'personal',
-      tech: project.tech || 'react',
+      tech: normalizedTechs[0],
+      techs: normalizedTechs,
       img: typeof project.img === 'object' && project.img?.src ? project.img.src : String(project.img || ''),
       gitLink: project.gitLink || '',
       hostedLink: project.hostedLink || '',
@@ -331,11 +386,13 @@ export default function AdminPage() {
       description: '',
       type: 'personal',
       tech: 'react',
+      techs: ['react'],
       img: '',
       gitLink: '',
       hostedLink: '',
       order: projects.length + 1,
     });
+    setCustomTechInput('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -521,36 +578,63 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="tw-grid tw-grid-cols-1 sm:tw-grid-cols-2 tw-gap-3">
-                <div>
-                  <label className="tw-block tw-text-[#607B96] tw-mb-1 font-semibold">_category</label>
-                  <select
-                    name="type"
-                    value={formData.type}
-                    onChange={handleFormChange}
-                    className="ai-chat-input tw-w-full tw-cursor-pointer"
-                  >
-                    <option value="personal">personal</option>
-                    <option value="professional">professional</option>
-                  </select>
+              <div>
+                <label className="tw-block tw-text-[#607B96] tw-mb-1 font-semibold">_category</label>
+                <select
+                  name="type"
+                  value={formData.type}
+                  onChange={handleFormChange}
+                  className="ai-chat-input tw-w-full tw-cursor-pointer"
+                >
+                  <option value="personal">personal</option>
+                  <option value="professional">professional</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="tw-block tw-text-[#607B96] tw-mb-1.5 font-semibold">
+                  _tech_stack ({(formData.techs || []).length} selected)
+                </label>
+                <div className="tw-flex tw-flex-wrap tw-gap-1.5 tw-mb-2">
+                  {Array.from(new Set([...TECH_PRESETS, ...(formData.techs || [])])).map((t) => {
+                    const selected = (formData.techs || []).includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => toggleTech(t)}
+                        className={`tw-px-2.5 tw-py-1 tw-rounded tw-text-[11px] tw-border tw-transition tw-cursor-pointer ${
+                          selected
+                            ? 'tw-bg-[#43D9AD]/15 tw-border-[#43D9AD] tw-text-[#43D9AD]'
+                            : 'tw-bg-[#011221] tw-border-[#1E2D3D] tw-text-[#607B96] hover:tw-text-white'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div>
-                  <label className="tw-block tw-text-[#607B96] tw-mb-1 font-semibold">_tech</label>
-                  <select
-                    name="tech"
-                    value={formData.tech}
-                    onChange={handleFormChange}
-                    className="ai-chat-input tw-w-full tw-cursor-pointer"
+                <div className="tw-flex tw-gap-2">
+                  <input
+                    type="text"
+                    value={customTechInput}
+                    onChange={(e) => setCustomTechInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomTech();
+                      }
+                    }}
+                    placeholder="Add custom tech (e.g. docker, prisma)"
+                    className="ai-chat-input tw-flex-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomTech}
+                    className="tw-bg-[#1C2B3A] tw-border tw-border-[#1E2D3D] hover:tw-border-[#43D9AD] tw-text-[#43D9AD] tw-px-3 tw-py-1.5 tw-rounded tw-text-xs tw-transition"
                   >
-                    <option value="react">react</option>
-                    <option value="nextjs">nextjs</option>
-                    <option value="nodejs">nodejs</option>
-                    <option value="nestjs">nestjs</option>
-                    <option value="typescript">typescript</option>
-                    <option value="php">php</option>
-                    <option value="html">html</option>
-                    <option value="css">css</option>
-                  </select>
+                    + add
+                  </button>
                 </div>
               </div>
 
@@ -747,9 +831,14 @@ export default function AdminPage() {
                         <span className="tw-bg-[#1E2D3D] tw-text-[#607B96] tw-text-[10px] tw-px-2 tw-py-0.5 tw-rounded">
                           {proj.type}
                         </span>
-                        <span className="tw-bg-[#1E2D3D] tw-text-[#FEA55F] tw-text-[10px] tw-px-2 tw-py-0.5 tw-rounded">
-                          {proj.tech}
-                        </span>
+                        {normalizeTechList(proj.techs ?? proj.tech).map((t) => (
+                          <span
+                            key={t}
+                            className="tw-bg-[#1E2D3D] tw-text-[#FEA55F] tw-text-[10px] tw-px-2 tw-py-0.5 tw-rounded"
+                          >
+                            {t}
+                          </span>
+                        ))}
                       </div>
                       <p className="tw-text-[#607B96] tw-text-xs tw-line-clamp-2 tw-break-words">
                         {proj.description}

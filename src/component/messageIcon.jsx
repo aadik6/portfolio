@@ -50,8 +50,32 @@ const MessageIcon = () => {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const hasHydratedChat = useRef(false);
 
   useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("portfolio_ai_chat_history");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      hasHydratedChat.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (hasHydratedChat.current) {
+      try {
+        sessionStorage.setItem("portfolio_ai_chat_history", JSON.stringify(messages.slice(-30)));
+      } catch {
+        // Ignore storage errors
+      }
+    }
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
 
@@ -64,11 +88,31 @@ const MessageIcon = () => {
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape") {
         setIsOpen(false);
+        return;
       }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length !== 1 && e.key !== "Backspace") return;
+
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        active?.isContentEditable
+      ) {
+        return;
+      }
+
+      inputRef.current?.focus();
     };
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
@@ -84,6 +128,23 @@ const MessageIcon = () => {
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
+    const recentTurns = messages
+      .filter((m) => m.id !== "welcome-1")
+      .slice(-12);
+
+    const history = recentTurns.map((m) => ({
+      role: m.sender === "user" ? "user" : "model",
+      parts: [{ text: m.text }],
+    }));
+
+    const conversationContext = recentTurns
+      .map((m) => `${m.sender === "user" ? "User" : "Assistant"}: ${m.text}`)
+      .join("\n");
+
+    const contextualPrompt = conversationContext
+      ? `Previous conversation:\n${conversationContext}\n\nCurrent user message: ${query}`
+      : query;
+
     setMessages((prev) => [...prev, userMsg]);
     setInputText("");
     setIsTyping(true);
@@ -96,7 +157,11 @@ const MessageIcon = () => {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ prompt: query }),
+          body: JSON.stringify({
+            prompt: contextualPrompt,
+            rawPrompt: query,
+            history,
+          }),
         }
       );
 
@@ -140,6 +205,11 @@ const MessageIcon = () => {
   const handleClearChat = () => {
     setMessages(INITIAL_MESSAGES);
     setInputText("");
+    try {
+      sessionStorage.removeItem("portfolio_ai_chat_history");
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const copyToClipboard = (text, type, id) => {
@@ -464,36 +534,53 @@ const MessageIcon = () => {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input Bar */}
-            <div className="tw-p-3 tw-bg-[#011627] tw-border-t tw-border-[#1E2D3D]">
-              <form onSubmit={handleFormSubmit} className="tw-flex tw-items-center tw-gap-2 tw-bg-transparent">
-                <input
+            {/* Input Bar - ChatGPT Style */}
+            <div className="tw-px-3 tw-py-2 tw-bg-[#011627] tw-border-t tw-border-[#1E2D3D]">
+              <form
+                onSubmit={handleFormSubmit}
+                className="chatgpt-composer tw-flex tw-items-end tw-gap-2"
+              >
+                <textarea
                   ref={inputRef}
-                  type="text"
+                  rows={1}
                   value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  placeholder="type a question..."
-                  disabled={isTyping}
-                  className="ai-chat-input tw-flex-1"
+                  onChange={(e) => {
+                    setInputText(e.target.value);
+                    e.target.style.height = "26px";
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 84)}px`;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleFormSubmit(e);
+                      e.target.style.height = "26px";
+                    }
+                  }}
+                  placeholder="Message _ai-assistant..."
+                  className="chatgpt-textarea tw-flex-1"
                 />
                 <button
                   type="submit"
                   disabled={inputText.trim() === "" || isTyping}
-                  className="tw-bg-[#1C2B3A] tw-border tw-border-[#1E2D3D] hover:tw-border-[#43D9AD] hover:tw-text-[#43D9AD] tw-text-white tw-rounded-[5px] tw-h-[36px] tw-px-3.5 tw-flex tw-items-center tw-justify-center disabled:tw-opacity-40 tw-transition-all tw-flex-shrink-0"
+                  className={`tw-w-7 tw-h-7 tw-rounded-full tw-flex tw-items-center tw-justify-center tw-flex-shrink-0 tw-transition-all ${
+                    inputText.trim() === "" || isTyping
+                      ? "tw-bg-[#1E2D3D] tw-text-[#607B96] tw-cursor-not-allowed"
+                      : "tw-bg-[#43D9AD] tw-text-[#011221] hover:tw-opacity-90 tw-cursor-pointer"
+                  }`}
                   title="Send message"
                 >
-                  <i className="ri-send-plane-fill tw-text-sm tw-bg-transparent"></i>
+                  <i className="ri-arrow-up-line tw-text-sm tw-font-bold tw-bg-transparent"></i>
                 </button>
               </form>
 
-              <div className="tw-flex tw-items-center tw-justify-between tw-mt-2 tw-px-1 tw-text-[10px] tw-text-[#607B96] tw-font-mono tw-bg-transparent">
+              {/* <div className="tw-flex tw-items-center tw-justify-between tw-mt-2 tw-px-1 tw-text-[10px] tw-text-[#607B96] tw-font-mono tw-bg-transparent">
                 <span className="tw-bg-transparent">
                   // powered by aadarsh's ai
                 </span>
                 <span className="tw-hidden sm:tw-inline tw-bg-transparent">
-                  enter to send
+                  enter to send • shift+enter newline
                 </span>
-              </div>
+              </div> */}
             </div>
           </div>
         </div>

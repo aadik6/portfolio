@@ -270,6 +270,41 @@
   color: #607B96;
 }
 
+/* ChatGPT-style unified composer */
+.chatgpt-composer {
+  background-color: #011221 !important;
+  border: 1px solid #1E2D3D;
+  border-radius: 18px;
+  padding: 4px 6px 4px 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chatgpt-composer:focus-within {
+  border-color: #607B96;
+  box-shadow: 0 0 0 1px rgba(96, 123, 150, 0.25);
+}
+
+.chatgpt-textarea {
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: wheat !important;
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 4px 0;
+  height: 26px;
+  min-height: 26px;
+  max-height: 84px;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: #1E2D3D transparent;
+}
+
+.chatgpt-textarea::placeholder {
+  color: #607B96;
+}
+
 /* Mobile responsive adjustments */
 @media (max-width: 640px) {
   .ai-chat-container {
